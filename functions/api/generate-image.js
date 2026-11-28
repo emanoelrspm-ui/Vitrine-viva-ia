@@ -1,44 +1,125 @@
+function decodeBase64Image(base64) {
+  const cleaned = base64.replace(/\s/g, '').replace(/^data:image\/[^;]+;base64,/, '');
+  const padded = cleaned.padEnd(Math.ceil(cleaned.length / 4) * 4, '=');
+  const binary = atob(padded);
+  const bytes = new Uint8Array(binary.length);
+
+  for (let index = 0; index < binary.length; index += 1) {
+    bytes[index] = binary.charCodeAt(index);
+  }
+
+  return bytes;
+}
+
+function getImageBase64(result) {
+  if (typeof result === 'string') return result;
+  if (typeof result?.image === 'string') return result.image;
+  if (typeof result?.data === 'string') return result.data;
+  if (typeof result?.data?.[0] === 'string') return result.data[0];
+  return '';
+}
+
+function getImageMime(bytes) {
+  if (bytes.length >= 3 && bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff) return 'image/jpeg';
+  if (bytes.length >= 8 && bytes[0] === 0x89 && bytes[1] === 0x50 && bytes[2] === 0x4e && bytes[3] === 0x47) return 'image/png';
+  if (bytes.length >= 12 && String.fromCharCode(...bytes.slice(0, 4)) === 'RIFF' && String.fromCharCode(...bytes.slice(8, 12)) === 'WEBP') return 'image/webp';
+  return '';
+}
+
 export async function onRequestPost(context) {
   try {
-    const offer = await context.request.json();
-    const brand = String(offer.brand || '').trim().slice(0, 80);
-    const product = String(offer.product || '').trim().slice(0, 120);
-    const price = String(offer.price || '').trim().slice(0, 40);
-    const validity = String(offer.validity || '').trim().slice(0, 180);
+    let body;
+    try {
+      body = await context.request.json();
+    } catch {
+      return new Response(JSON.stringify({ error: 'O conteúdo enviado não é um JSON válido.' }), {
+        status: 400,
+        headers: { 'Content-Type': 'application/json' }
+      });
+    }
 
-    if (!brand || !product || !price || !validity) {
-      return Response.json({ error: 'Informe marca, produto, preço e validade.' }, { status: 400 });
+    if (!body || typeof body !== 'object') {
+      return new Response(JSON.stringify({ error: 'Informe o prompt visual.' }), {
+        status: 400,
+        headers: { 'Content-Type': 'application/json' }
+      });
+    }
+
+    const prompt = typeof body.prompt === 'string'
+      ? body.prompt.trim().replace(/\s+/g, ' ').slice(0, 2048)
+      : '';
+
+    if (!prompt) {
+      return new Response(JSON.stringify({ error: 'Informe o prompt visual.' }), {
+        status: 400,
+        headers: { 'Content-Type': 'application/json' }
+      });
     }
 
     const model = context.env.IMAGE_MODEL;
     if (!model) {
-      return Response.json({ error: 'IMAGE_MODEL não configurada. Consulte a documentação oficial do modelo antes de configurar o valor.' }, { status: 500 });
+      return new Response(JSON.stringify({ error: 'O modelo de imagem não está configurado.' }), {
+        status: 500,
+        headers: { 'Content-Type': 'application/json' }
+      });
     }
 
-    // O formato de entrada e saída depende do modelo escolhido.
-    // Confira a documentação oficial atual antes de ajustar esta chamada.
     const result = await context.env.AI.run(model, {
-      prompt: `Publicidade fictícia acolhedora para ${brand}: ${product} por ${price}. ${validity}. Ilustração editorial clara, fundo aconchegante, sem telefones, endereços, QR codes, links ou marcas reais.`
+      prompt,
+      steps: 4
     });
 
-    let imageUrl = '';
-
-    if (typeof result === 'string') {
-      imageUrl = result.startsWith('data:') ? result : `data:image/png;base64,${result}`;
-    } else if (result.image) {
-      imageUrl = typeof result.image === 'string'
-        ? (result.image.startsWith('data:') ? result.image : `data:image/png;base64,${result.image}`)
-        : '';
-    } else if (result.data && typeof result.data === 'string') {
-      imageUrl = result.data.startsWith('data:') ? result.data : `data:image/png;base64,${result.data}`;
+    const imageBase64 = getImageBase64(result);
+    if (!imageBase64.trim()) {
+      return new Response(JSON.stringify({ error: 'O modelo não entregou uma imagem válida. Tente novamente.' }), {
+        status: 502,
+        headers: { 'Content-Type': 'application/json' }
+      });
     }
 
-    if (!imageUrl) {
-      return Response.json({ error: 'O modelo não retornou imagem em um formato reconhecido. Confira o formato atual na documentação oficial.' }, { status: 502 });
+    let imageBytes;
+    try {
+      imageBytes = decodeBase64Image(imageBase64);
+    } catch {
+      return new Response(JSON.stringify({ error: 'Não foi possível processar a imagem gerada.' }), {
+        status: 502,
+        headers: { 'Content-Type': 'application/json' }
+      });
     }
 
-    return Response.json({ imageUrl });
+    if (imageBytes.byteLength === 0) {
+      return new Response(JSON.stringify({ error: 'Não foi possível processar a imagem gerada.' }), {
+        status: 502,
+        headers: { 'Content-Type': 'application/json' }
+      });
+    }
+
+    const mimeType = getImageMime(imageBytes);
+    if (!mimeType) {
+      return new Response(JSON.stringify({ error: 'A imagem recebida não está em um formato suportado.' }), {
+        status: 502,
+        headers: { 'Content-Type': 'application/json' }
+      });
+    }
+
+    return new Response(imageBytes, {
+      status: 200,
+      headers: {
+        'Content-Type': mimeType,
+        'Cache-Control': 'no-store'
+      }
+    });
   } catch (error) {
-    return Response.json({ error: `Falha ao gerar imagem: ${error.message}` }, { status: 500 });
+    console.error('Falha em generate-image:', error);
+    const quotaReached = /quota|limit|capacity|unavailable/i.test(error?.message || '');
+    const message = quotaReached
+      ? 'Não foi possível gerar a imagem agora. A cota pode ter sido atingida ou o serviço pode estar temporariamente indisponível.'
+      : 'Não foi possível gerar a imagem agora. Tente novamente.';
+
+    return new Response(JSON.stringify({ error: message }), {
+      status: 503,
+      headers: { 'Content-Type': 'application/json' }
+    });
   }
 }
+
