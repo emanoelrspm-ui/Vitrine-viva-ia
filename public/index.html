@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Vitrine Viva IA</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <main class="app-shell">
+    <header class="page-header">
+      <p class="eyebrow">Aula prática de marketing digital</p>
+      <h1>Vitrine Viva IA</h1>
+      <p>Crie uma campanha didática com texto e imagem gerados por inteligência artificial.</p>
+    </header>
+
+    <section class="creator" aria-labelledby="dados-titulo">
+      <h2 id="dados-titulo">Dados da oferta fictícia</h2>
+      <form id="offer-form">
+        <label for="brand">Marca
+          <input id="brand" name="brand" value="Café Ipê" required>
+        </label>
+
+        <label for="product">Produto
+          <input id="product" name="product" value="Bolo de fubá em fatias" required>
+        </label>
+
+        <label for="price">Preço
+          <input id="price" name="price" value="R$ 12" required>
+        </label>
+
+        <label for="validity">Validade
+          <input id="validity" name="validity" value="Válido até domingo, enquanto houver disponibilidade" required>
+        </label>
+
+        <label for="notes">Observações para a campanha
+          <textarea id="notes" name="notes" rows="4">Campanha acolhedora, simples e convidativa para clientes locais.</textarea>
+        </label>
+
+        <div class="actions">
+          <button type="button" id="generate-text">Gerar textos</button>
+          <button type="button" id="generate-image">Gerar imagem</button>
+        </div>
+      </form>
+    </section>
+
+    <section class="results" aria-live="polite">
+      <h2>Resultado da campanha</h2>
+
+      <article class="text-results">
+        <h3>Textos sugeridos</h3>
+        <div id="text-output" class="text-output">
+          <p>Os textos aparecerão aqui depois que você clicar em “Gerar textos”.</p>
+        </div>
+        <button type="button" id="copy-text" class="secondary" disabled>Copiar textos</button>
+      </article>
+
+      <article class="image-result">
+        <h3>Imagem</h3>
+        <div id="image-output" class="image-output">
+          <p>A imagem aparecerá aqui depois que você clicar em “Gerar imagem”.</p>
+        </div>
+        <button type="button" id="download-image" class="secondary" disabled>Baixar imagem</button>
+      </article>
+
+      <article class="landing-preview" aria-labelledby="preview-title">
+        <h3 id="preview-title">Prévia da landing page</h3>
+        <div class="preview-card">
+          <img id="preview-image" alt="Imagem promocional fictícia" hidden>
+          <p class="preview-brand" id="preview-brand">Café Ipê</p>
+          <h4 id="preview-product">Bolo de fubá em fatias</h4>
+          <p class="preview-price" id="preview-price">R$ 12</p>
+          <p id="preview-validity">Válido até domingo, enquanto houver disponibilidade</p>
+          <p id="preview-copy" class="preview-copy">A promoção fictícia aparecerá nesta área.</p>
+          <button type="button" id="demo-cta">Ver detalhes da oferta fictícia</button>
+          <p class="disclaimer">Conteúdo fictício criado para fins didáticos.</p>
+        </div>
+      </article>
+    </section>
+  </main>
+
+  <div id="status" class="status" role="status"></div>
+  <script src="app.js"></script>
+</body>
+</html>
